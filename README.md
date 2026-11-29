@@ -1,5 +1,7 @@
 # VeSync Air Fryer Card
 
+[![GitHub stars](https://img.shields.io/github/stars/KindOfNerdy/vesync-airfryer-card?style=social)](https://github.com/KindOfNerdy/vesync-airfryer-card)
+
 A Lovelace card for dual-basket VeSync air fryers (developed for the Cosori Turbo Tower Pro, `CAF-DC111S-AEU`): status, controls and a recipe list in one card. Colors, fonts and texts follow your Home Assistant theme and language (English and German included). Unofficial; not affiliated with or endorsed by VeSync or COSORI, product names are trademarks of their respective owners.
 
 <img src="docs/screenshot-en.png" alt="The card in the default theme without pictures" width="320">
@@ -116,4 +118,4 @@ The card uses only the entities of the integration; it does not talk to the VeSy
 
 ## Support
 
-If this saves you time, you can [buy me a coffee on Ko-fi](https://ko-fi.com/kindofnerdy) ☕
+If this saves you time, a ⭐ on GitHub helps others find the card. And if you like, you can [buy me a coffee on Ko-fi](https://ko-fi.com/kindofnerdy) ☕
