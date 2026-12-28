@@ -116,6 +116,8 @@ images:
   basket_out: /local/air_fryer/basket_out_{n}.webp  # basket pulled out
 ```
 
+An air fryer with one basket shows the `device` picture.
+
 The card uses only the entities of the integration; it does not talk to the VeSync cloud itself.
 
 ## Support

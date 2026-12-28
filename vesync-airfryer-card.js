@@ -4,7 +4,7 @@
  * Colors and fonts come only from the Home Assistant theme.
  */
 
-const CARD_VERSION = "0.7.0-beta.1";
+const CARD_VERSION = "0.7.0-beta.2";
 
 const TEXT = {
   en: {
@@ -1005,10 +1005,13 @@ class VesyncAirfryerCard extends HTMLElement {
     if (f.s === "standby" && f.hasValues) lines.push(this._t("panel_hint"));
 
     const picture = this._img(f.s === "pull_out" ? img.basket_out : img.basket, n);
-    const dim = f.s === "standby" && !f.hasValues ? "dim" : "";
-    const visual = picture
-      ? `<img class="pic ${dim}" src="${esc(picture)}" alt="">`
-      : `<ha-icon class="pic icon ${dim}" icon="mdi:tray-full"></ha-icon>`;
+    const dim = (f.s === "standby" && !f.hasValues) || EMPTY.includes(f.s) ? "dim" : "";
+    // With one basket the block shows the appliance, unless there are only basket pictures.
+    const visual = this._single && (img.device || !picture)
+      ? this._deviceVisual(this._device(), dim)
+      : picture
+        ? `<img class="pic ${dim}" src="${esc(picture)}" alt="">`
+        : `<ha-icon class="pic icon ${dim}" icon="mdi:tray-full"></ha-icon>`;
 
     // fixed slots: A = Start or Send (per switch) / Pause / Resume, B = Stop
     const direct = this._direct && !!this._ent("basket_start", n);
@@ -1053,10 +1056,10 @@ class VesyncAirfryerCard extends HTMLElement {
   }
 
   // The icon is grey while the appliance rests, like a tile that is off.
-  _deviceVisual(dev) {
+  _deviceVisual(dev, cls = "") {
     const pic = this._config.images?.device;
     return pic
-      ? `<img class="pic" src="${esc(pic)}" alt="">`
+      ? `<img class="pic ${cls}" src="${esc(pic)}" alt="">`
       : `<ha-icon class="pic icon ${RESTING.includes(dev.key) ? "resting" : ""}" icon="mdi:french-fries"></ha-icon>`;
   }
 
