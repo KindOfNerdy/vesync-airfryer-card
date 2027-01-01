@@ -4,7 +4,7 @@
  * Colors and fonts come only from the Home Assistant theme.
  */
 
-const CARD_VERSION = "0.7.0-beta.2";
+const CARD_VERSION = "0.7.0-beta.3";
 
 const TEXT = {
   en: {
@@ -138,6 +138,9 @@ function uiText(key) {
 
 const EMPTY = ["unknown", "unavailable", "none", "", "0"];
 
+// Shown in a drop-down while its entity has no value, e.g. while it is unavailable
+const NO_VALUE = '<option value="" selected disabled>–</option>';
+
 // Cook status -> theme color variable
 const STATUS_COLOR = {
   cooking: "var(--state-climate-heat-color, var(--orange-color))",
@@ -199,14 +202,178 @@ function deviceStatus(baskets) {
   return { key: "off", baskets: [] };
 }
 
+const STYLE = `
+  :host { display: block; }
+  ha-card { padding: 12px 14px; }
+  .head { display: grid; grid-template-columns: 56px minmax(0, 1fr); column-gap: 14px; align-items: center; margin-bottom: 8px; }
+  .head .visual { grid-row: span 2; }
+  .mode { display: flex; flex: none; overflow: hidden;
+    border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 12px); }
+  .mode button { all: unset; box-sizing: border-box; padding: 0 12px; min-height: 36px; display: flex;
+    align-items: center; justify-content: center; gap: 6px; cursor: pointer; font-size: 14px;
+    color: var(--secondary-text-color); }
+  .mode button ha-icon { --mdc-icon-size: 18px; }
+  .mode button.on { background: var(--primary-color); color: var(--text-primary-color); }
+  .mode button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+  .name { font-size: 18px; font-weight: 600; align-self: end; }
+  .sub { font-size: 13px; color: var(--secondary-text-color); align-self: start; }
+  .baskets { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+  .basket { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; align-content: start;
+    padding: 10px 12px; border-radius: var(--ha-card-border-radius, 12px);
+    background: var(--secondary-background-color); }
+  .text { display: flex; flex-direction: column; gap: 0; justify-content: center; min-height: 48px; }
+  .title { font-size: 14px; line-height: 1.2; color: var(--secondary-text-color); }
+  .status { font-size: 22px; line-height: 1.2; font-weight: 600; }
+  .details { font-size: 13px; line-height: 1.45; }
+  .form { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 6px; margin-top: 8px; }
+  .wide { grid-column: 1 / -1; }
+  .actions { display: flex; gap: 6px; }
+  .bar { grid-column: 1 / -1; margin-top: 8px; height: 6px; border-radius: 3px; background: var(--divider-color); overflow: hidden; }
+  .bar div { height: 100%; border-radius: 3px; background: var(--accent-color); }
+  .pic { width: 100%; display: block; }
+  .icon { --mdc-icon-size: 40px; color: var(--accent-color); display: flex; justify-content: center; }
+  .icon.resting { color: var(--state-inactive-color, var(--disabled-color)); }
+  .head .icon { --mdc-icon-size: 40px; }
+  .dim { opacity: .55; filter: grayscale(.5); }
+
+  select, .btn, .stepper { box-sizing: border-box; min-height: 38px; border-radius: var(--ha-card-border-radius, 12px);
+    border: 1px solid var(--divider-color); background: var(--card-background-color);
+    color: var(--primary-text-color); font: inherit; }
+  select { width: 100%; padding: 0 8px; min-width: 0; text-overflow: ellipsis; }
+  .stepper { display: flex; align-items: center; justify-content: space-between; overflow: hidden; }
+  .stepper button { all: unset; box-sizing: border-box; width: 28px; align-self: stretch; display: flex;
+    align-items: center; justify-content: center; cursor: pointer; color: var(--primary-text-color); }
+  .stepper .val { display: flex; align-items: baseline; justify-content: center; gap: 2px; min-width: 0;
+    font-weight: 500; white-space: nowrap; }
+  .stepper select.pick { appearance: none; -webkit-appearance: none; border: 0; background: transparent;
+    min-height: 0; padding: 0; width: auto; flex: 1; min-width: 0; text-align: center; text-align-last: center;
+    font-size: 15px; font-weight: 500; color: var(--primary-text-color); }
+  .stepper input { all: unset; box-sizing: content-box; width: 4ch; text-align: right; font-size: 15px;
+    color: var(--primary-text-color); user-select: text; -webkit-user-select: text; }
+  .stepper input:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; border-radius: 4px; }
+  .stepper input:disabled { opacity: .4; }
+  .unit { font-size: 12px; color: var(--secondary-text-color); }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; cursor: pointer; }
+  .btn.icon-only { width: 38px; padding: 0; }
+  .btn ha-icon { --mdc-icon-size: 20px; }
+  .stepper ha-icon { --mdc-icon-size: 18px; }
+  .btn.primary { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color); }
+  .btn.ask { background: var(--error-color); border-color: var(--error-color); color: var(--text-primary-color); }
+  button[disabled], select[disabled] { opacity: .4; cursor: default; pointer-events: none; }
+  button:focus-visible, select:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+  .spin { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
+  .both { margin-top: 12px; padding: 4px 12px; border-radius: var(--ha-card-border-radius, 12px);
+    background: var(--secondary-background-color); }
+  .both-toggle { all: unset; box-sizing: border-box; width: 100%; min-height: 40px; display: flex; align-items: center;
+    justify-content: space-between; cursor: pointer; font-size: 14px; color: var(--secondary-text-color); }
+  .both-toggle:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+  .setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0 10px; }
+  .setting-text { min-width: 0; font-size: 14px; }
+  .hint { font-size: 12px; color: var(--secondary-text-color); }
+  .both-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 4px; }
+  .footer { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 8px 0 8px; }
+  .recipes { margin-top: 12px; }
+  .recipes-head { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    min-height: 40px; font-size: 14px; color: var(--secondary-text-color); }
+  .recipes-pick { display: flex; justify-content: flex-end; margin: 8px 0; }
+  .recipes-pick .mode button { min-height: 32px; font-size: 13px; padding: 0 10px; }
+  .recipes-head .mode button { min-height: 32px; font-size: 13px; padding: 0 10px; }
+  .tiles { display: grid; grid-template-columns: 1fr; gap: 6px; margin-top: 4px; }
+  .recipe { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+    min-height: 56px; cursor: pointer; border-radius: var(--ha-card-border-radius, 12px);
+    background: var(--secondary-background-color); color: var(--primary-text-color); }
+  .recipe:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+  .recipe ha-icon { --mdc-icon-size: 24px; flex: none; color: var(--accent-color); }
+  .r-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .recipe .go { --mdc-icon-size: 20px; color: var(--secondary-text-color); }
+  .r-name { font-size: 14px; font-weight: 500; overflow: hidden; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .r-detail { font-size: 12px; color: var(--secondary-text-color); }
+  .note { margin-top: 12px; color: var(--secondary-text-color); font-size: 13px; }
+  .msg { min-height: 1.2em; margin-top: 8px; font-size: 13px; color: var(--error-color); }
+
+  ha-card.row-card { padding: 0; position: relative; overflow: hidden; height: 100%; }
+  .row { box-sizing: border-box; display: flex; align-items: center; gap: 10px; height: 100%; min-height: 56px;
+    padding: 0 10px; cursor: pointer; border-radius: var(--ha-card-border-radius, 12px); }
+  .row:hover { background: color-mix(in srgb, var(--primary-text-color) 4%, transparent); }
+  .row:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+  /* like the tiles around it: the icon stands free, the button is a rounded square */
+  .row-icon { flex: none; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; }
+  .row-icon .icon { --mdc-icon-size: 24px; }
+  .row-icon img.pic { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+  .row-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .row-name { font-size: 14px; font-weight: 500; line-height: 20px; color: var(--primary-text-color);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row-state { font-size: 12px; line-height: 16px; color: var(--secondary-text-color);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row-error { color: var(--error-color); }
+  .row .btn { flex: none; width: 48px; min-height: 36px; height: 36px; border: 0; border-radius: 12px;
+    background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
+  .row .btn.primary { color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 20%, transparent); }
+  .row-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; }
+  .row-bar div { height: 100%; background: var(--accent-color); }
+`;
+
+// ---- redrawing ------------------------------------------------------------
+
+const alike = (a, b) => a.nodeName === b.nodeName && a.getAttribute?.("key") === b.getAttribute?.("key");
+
+// card-mod puts its own element into the card
+const drop = (el) => el.localName !== "card-mod" && el.remove();
+
+// Makes the content of `box` the same as that of `next` and keeps every element that stays.
+// A card built anew on every change flickers, loses taps and restarts its animations. An
+// element that may come or go tells with `key` which one it is. `inUse` is the field the
+// user is busy with; it is left alone.
+function morph(box, next, inUse) {
+  let old = box.firstChild;
+  for (const el of [...next.childNodes]) {
+    let hit = old;
+    // text only counts right here: the spaces behind a button must not skip that button
+    while (hit && !alike(hit, el)) hit = el.nodeType === Node.ELEMENT_NODE ? hit.nextSibling : null;
+    if (!hit) {
+      box.insertBefore(el, old);
+      continue;
+    }
+    while (old !== hit) {
+      const gone = old;
+      old = old.nextSibling;
+      drop(gone);
+    }
+    old = hit.nextSibling;
+    if (hit === inUse) continue;
+    if (hit.nodeType !== Node.ELEMENT_NODE) {
+      if (hit.nodeValue !== el.nodeValue) hit.nodeValue = el.nodeValue;
+      continue;
+    }
+    // elements of Home Assistant may have added something of their own
+    const foreign = el.localName.includes("-");
+    if (!foreign) for (const { name } of [...hit.attributes]) if (!el.hasAttribute(name)) hit.removeAttribute(name);
+    for (const { name, value } of el.attributes) if (hit.getAttribute(name) !== value) hit.setAttribute(name, value);
+    if (!foreign || el.firstChild) morph(hit, el, inUse);
+    // what was typed or picked does not follow the attributes
+    if (hit.localName === "input" && hit.value !== el.value) hit.value = el.value;
+    if (hit.localName === "select" && hit.selectedIndex !== el.selectedIndex) hit.selectedIndex = el.selectedIndex;
+  }
+  while (old) {
+    const gone = old;
+    old = old.nextSibling;
+    drop(gone);
+  }
+}
+
 class VesyncAirfryerCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
-    this._sig = null;
     this._lastStates = null;
     this._busy = new Set();
-    this._pending = {};
+    this._pending = {}; // values on their way to Home Assistant, by entity
+    this._steps = new Map(); // values set with + and - that are not sent yet, by entity
+    this._inUse = null; // drop-down or field the user is busy with
     this._timers = {};
     this._confirm = null;
     this._message = "";
@@ -269,32 +436,36 @@ class VesyncAirfryerCard extends HTMLElement {
       this.shadowRoot.addEventListener(type, () => clearTimeout(this._timers.hold));
     }
     this.shadowRoot.addEventListener("change", (e) => {
-      const input = e.target.closest("input[data-act='type']");
-      if (input) {
-        this._type(input.dataset.entity, input.value);
-        return;
+      const el = e.target;
+      const act = el.dataset.act;
+      this._inUse = null;
+      if (act === "type" || act === "value") this._type(el.dataset.entity, el.value);
+      if (act === "select") {
+        this._pending[el.dataset.entity] = el.value;
+        this._send(el.dataset.entity, "select", "select_option", { option: el.value });
+        this._refresh();
       }
-      const pick = e.target.closest("select[data-act='value']");
-      if (pick) {
-        this._type(pick.dataset.entity, pick.value);
-        return;
-      }
-      const el = e.target.closest("select[data-act='select']");
-      if (!el) return;
-      this._hass
-        .callService("select", "select_option", { entity_id: el.dataset.entity, option: el.value })
-        .catch((err) => this._error(err));
     });
-    // redraw after a drop-down closed (updates were held back while it was open)
-    this.shadowRoot.addEventListener("focusout", () => setTimeout(() => this._refresh(), 0));
+    // An open drop-down and a field being typed in stay as they are until the choice is made.
+    for (const type of ["focusin", "pointerdown", "keydown"]) {
+      this.shadowRoot.addEventListener(type, (e) => {
+        if (e.target.matches?.("select, input")) this._inUse = e.target;
+      });
+    }
+    this.shadowRoot.addEventListener("focusout", () => {
+      this._inUse = null;
+      setTimeout(() => this._refresh(), 0);
+    });
     this.shadowRoot.addEventListener("focusin", (e) => {
       if (e.target.matches?.("input[data-act='type']")) e.target.select();
     });
     this.shadowRoot.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && e.target.matches?.("input[data-act='type']")) e.target.blur();
+      // a key held down counts once, or it would answer the question before stopping by itself
+      if (e.repeat && e.key === "Enter" && e.target.matches?.("button")) e.preventDefault();
       if ((e.key === "Enter" || e.key === " ") && e.target.matches?.("[data-act='row']")) {
         e.preventDefault();
-        this._action("tap");
+        if (!e.repeat) this._action("tap");
       }
     });
   }
@@ -373,13 +544,42 @@ class VesyncAirfryerCard extends HTMLElement {
     this._config = { ...config, mode };
     this._recipeSrc = null;
     this._found = null;
-    this._sig = null;
-    if (this._hass) this._update();
+    this._refresh();
   }
 
   set hass(hass) {
+    const old = this._hass;
     this._hass = hass;
-    this._update();
+    if (old && old.entities !== hass.entities) this._found = null; // e.g. a button was enabled
+    // most changes in Home Assistant are about other devices
+    if (
+      old &&
+      this._found &&
+      this._drawnDirect === this._direct && // another card may have changed it
+      ["language", "localize", "formatEntityState"].every((k) => old[k] === hass[k]) &&
+      this._watched().every((id) => old.states[id] === hass.states[id])
+    )
+      return;
+    this._refresh();
+  }
+
+  // Every entity the card shows something of.
+  _watched() {
+    const ids = [...this._ownIds(), this._config.direct_start_entity];
+    if (this._showsRecipes) {
+      const recipes = this._recipeIds();
+      const helpers = recipes.map((id) => this._recipeCfg[id]?.use_blueprint?.input?.start_now_helper);
+      ids.push(this._config.basket_entity, ...recipes, ...helpers);
+    }
+    return ids.filter(Boolean);
+  }
+
+  _ownIds() {
+    return Object.values(this._found.entities).flatMap((slot) => Object.values(slot));
+  }
+
+  get _showsRecipes() {
+    return ["full", "recipes"].includes(this._config.mode);
   }
 
   connectedCallback() {
@@ -389,11 +589,6 @@ class VesyncAirfryerCard extends HTMLElement {
 
   disconnectedCallback() {
     clearInterval(this._ticker);
-  }
-
-  _refresh() {
-    this._sig = null;
-    if (this._hass) this._update();
   }
 
   _t(key, vars = {}) {
@@ -422,7 +617,7 @@ class VesyncAirfryerCard extends HTMLElement {
     for (const [id, reg] of Object.entries(hass.entities)) {
       if (reg.device_id !== deviceId || !reg.translation_key) continue;
       const tk = normalizeKey(reg.translation_key);
-      const name = (hass.states[id]?.attributes?.friendly_name || "").replace(deviceName, "");
+      const name = (hass.states[id]?.attributes?.friendly_name || reg.name || "").replace(deviceName, "");
       const m = name.match(/(?:^|\D)([12])(?:\D|$)/);
       const slot = (found.entities[tk] ||= {});
       if (m) slot[m[1]] = id;
@@ -494,10 +689,22 @@ class VesyncAirfryerCard extends HTMLElement {
       this._refresh();
     }, 6000);
     // several buttons (comma-separated) are pressed together, e.g. both baskets' Pause
-    this._hass.callService("button", "press", { entity_id: entity.split(",") }).catch((err) => {
-      this._busy.delete(entity);
-      this._error(err);
-    });
+    const press = () =>
+      this._hass.callService("button", "press", { entity_id: entity.split(",") }).catch((err) => {
+        this._busy.delete(entity);
+        this._error(err);
+      });
+    if (!this._steps.size) press();
+    else {
+      // what was just set with + and - goes first, or the fryer would start with the old values
+      Promise.all([...this._steps.keys()].map((id) => this._sendSteps(id))).then((sent) => {
+        if (sent.every(Boolean)) press();
+        else {
+          this._busy.delete(entity);
+          this._refresh();
+        }
+      });
+    }
     this._refresh();
   }
 
@@ -506,16 +713,41 @@ class VesyncAirfryerCard extends HTMLElement {
     if (!st) return;
     const a = st.attributes;
     const step = Number(a.step) || 1;
-    const base = this._pending[entity] ?? Number(st.state);
-    const next = Math.min(Number(a.max), Math.max(Number(a.min), base + dir * step));
+    const now = this._pending[entity] ?? Number(st.state);
+    // without a value the first tap shows the smallest one
+    const next = Number.isFinite(now) ? Math.min(Number(a.max), Math.max(Number(a.min), now + dir * step)) : Number(a.min);
     this._pending[entity] = next;
     clearTimeout(this._timers[entity]);
-    this._timers[entity] = setTimeout(() => {
-      this._hass
-        .callService("number", "set_value", { entity_id: entity, value: next })
-        .catch((err) => this._error(err));
-    }, 400);
+    this._steps.set(entity, next);
+    this._timers[entity] = setTimeout(() => this._sendSteps(entity), 400);
     this._refresh();
+  }
+
+  _sendSteps(entity) {
+    return this._send(entity, "number", "set_value", { value: this._steps.get(entity) });
+  }
+
+  // Sends a new value that is already shown. After an error or without an answer the card
+  // shows the old one again. Resolves to whether it worked.
+  _send(entity, domain, service, data) {
+    this._steps.delete(entity);
+    const value = this._pending[entity];
+    const drop = () => {
+      if (this._pending[entity] === value) delete this._pending[entity];
+    };
+    clearTimeout(this._timers[entity]);
+    this._timers[entity] = setTimeout(() => {
+      drop();
+      this._refresh();
+    }, 6000);
+    return this._hass.callService(domain, service, { entity_id: entity, ...data }).then(
+      () => true,
+      (err) => {
+        drop();
+        this._error(err);
+        return false;
+      }
+    );
   }
 
   // Typed value: snapped to the entity's range and step.
@@ -524,7 +756,7 @@ class VesyncAirfryerCard extends HTMLElement {
     if (!st) return;
     const a = st.attributes;
     const n = Math.round(Number(String(raw).replace(",", ".")));
-    if (!Number.isFinite(n)) {
+    if (!String(raw).trim() || !Number.isFinite(n)) {
       this._refresh();
       return;
     }
@@ -533,9 +765,7 @@ class VesyncAirfryerCard extends HTMLElement {
     const snapped = min + Math.round((n - min) / step) * step;
     const value = Math.min(Number(a.max), Math.max(min, snapped));
     this._pending[entity] = value;
-    this._hass
-      .callService("number", "set_value", { entity_id: entity, value })
-      .catch((err) => this._error(err));
+    this._send(entity, "number", "set_value", { value });
     this._refresh();
   }
 
@@ -692,66 +922,67 @@ class VesyncAirfryerCard extends HTMLElement {
 
   // ---- rendering ---------------------------------------------------------
 
-  _update() {
+  // Draws the card; only what is different changes on the page.
+  _refresh() {
     const hass = this._hass;
     if (!hass || !this._config) return;
     if (!this._found) this._found = this._discover();
     if (!this._found) {
-      this._sig = null;
-      this.shadowRoot.innerHTML = `<ha-card><div style="padding:16px">${this._t("no_device")}</div></ha-card>`;
+      this._draw(`<ha-card class=""><div key="none" style="padding:16px">${this._t("no_device")}</div></ha-card>`);
       return;
     }
-    // do not redraw under an open drop-down or while typing
-    const active = this.shadowRoot.activeElement?.tagName;
-    if (active === "SELECT" || active === "INPUT") return;
-
-    const ids = Object.values(this._found.entities).flatMap((s) => Object.values(s));
-    const states = ids.map((id) => hass.states[id]?.state).join("|");
+    const states = this._ownIds().map((id) => hass.states[id]?.state).join("|");
     if (states !== this._lastStates) {
       // a state changed: commands that were waiting have gone through
       this._busy.clear();
       this._lastStates = states;
     }
     for (const [entity, value] of Object.entries(this._pending)) {
-      if (Number(hass.states[entity]?.state) === value) delete this._pending[entity];
+      const state = hass.states[entity]?.state;
+      if (state === value || Number(state) === value) delete this._pending[entity];
     }
-    // translated texts can arrive after the first render, so they are part of the signature
-    const shown = this._baskets().map((n) => {
-      const st = this._state("cook_status", n);
-      return st ? hass.formatEntityState(st) : "";
-    });
-    const sig = [
-      states,
-      hass.language,
-      shown.join("|"),
-      [...this._busy].join(","),
-      this._confirm,
-      JSON.stringify(this._pending),
-      this._message,
-      this._bothOpen,
-      this._settingsOpen,
-      this._recipesOpen,
-      this._direct,
-      this._confirmStop,
-      this._recipeSig(),
-    ].join("#");
-    if (sig === this._sig) return;
-    this._sig = sig;
-    this._render();
+    this._drawnDirect = this._direct;
+    this._draw(`<ha-card class="${this._config.mode === "row" ? "row-card" : ""}">${this._body()}</ha-card>`);
+  }
+
+  // Style and container are made once.
+  _draw(html) {
+    if (!this._box) {
+      const style = document.createElement("style");
+      style.textContent = STYLE;
+      this._box = document.createElement("div");
+      this._box.style.display = "contents"; // the row fills the height of its grid cell
+      this.shadowRoot.append(style, this._box);
+    }
+    const next = document.createElement("template");
+    next.innerHTML = html;
+    // a finger that only scrolls past a field does not focus it
+    const active = this.shadowRoot.activeElement;
+    morph(this._box, next.content, active === this._inUse ? active : null);
   }
 
   _img(pattern, n) {
     return pattern ? String(pattern).replace("{n}", n) : null;
   }
 
-  _btn({ label, icon, entity, enabled, primary = false, confirm = false, iconOnly = false }) {
+  // An icon, or the loading circle in its place.
+  _icon(icon, loading) {
+    return loading
+      ? '<ha-icon key="spin" icon="mdi:loading" class="spin"></ha-icon>'
+      : `<ha-icon key="icon" icon="${esc(icon)}"></ha-icon>`;
+  }
+
+  // `text` is the key of the label; it also tells the buttons apart when the card redraws, so
+  // that a tap on one never ends up on another.
+  _btn({ text, icon, entity, enabled, primary = false, confirm = false, iconOnly = false }) {
+    const label = this._t(text);
     const busy = this._busy.has(entity);
     const asking = confirm && this._confirm === entity;
     const compact = iconOnly && !asking;
-    return `<button class="btn ${primary ? "primary" : ""} ${asking ? "ask" : ""} ${compact ? "icon-only" : ""}"
+    return `<button key="${text}" class="btn ${primary ? "primary" : ""} ${asking ? "ask" : ""} ${compact ? "icon-only" : ""}"
       data-act="press" data-entity="${esc(entity)}" title="${esc(label)}" aria-label="${esc(label)}"
       ${confirm ? 'data-confirm="1"' : ""} ${enabled && entity && !busy ? "" : "disabled"}>
-      <ha-icon icon="${busy ? "mdi:loading" : esc(icon)}" class="${busy ? "spin" : ""}"></ha-icon>
+      ${this._icon(icon, busy)}
       ${compact ? "" : `<span>${asking ? this._t("confirm_stop") : esc(label)}</span>`}</button>`;
   }
 
@@ -854,20 +1085,6 @@ class VesyncAirfryerCard extends HTMLElement {
     return parts.join(" · ");
   }
 
-  _recipeSig() {
-    if (!["full", "recipes"].includes(this._config.mode)) return "";
-    const hass = this._hass;
-    const helper = this._config.basket_entity ? hass.states[this._config.basket_entity]?.state : "";
-    return (
-      this._recipeIds()
-        .map((id) => {
-          const sn = this._recipeCfg[id]?.use_blueprint?.input?.start_now_helper;
-          return `${id}:${hass.states[id]?.state}:${this._recipeCfg[id] ? 1 : 0}:${sn ? hass.states[sn]?.state : ""}`;
-        })
-        .join(",") + helper
-    );
-  }
-
   _runRecipe(id) {
     if (!id || this._busy.has(id)) return;
     this._message = "";
@@ -890,7 +1107,7 @@ class VesyncAirfryerCard extends HTMLElement {
     const picker = helper
       ? `<div class="mode" role="group">${(helper.attributes.options || [])
           .map(
-            (o) => `<button data-act="basket-opt" data-value="${esc(o)}" class="${o === helper.state ? "on" : ""}"
+            (o) => `<button key="${esc(o)}" data-act="basket-opt" data-value="${esc(o)}" class="${o === helper.state ? "on" : ""}"
               aria-pressed="${o === helper.state}"><span>${esc(o)}</span></button>`
           )
           .join("")}</div>`
@@ -900,17 +1117,17 @@ class VesyncAirfryerCard extends HTMLElement {
         const st = hass.states[id];
         if (!st) return "";
         const running = st.state === "on" || this._busy.has(id);
-        return `<button class="recipe" data-act="recipe" data-entity="${esc(id)}">
-          <ha-icon icon="${running ? "mdi:loading" : esc(st.attributes.icon || "mdi:chef-hat")}" class="${running ? "spin" : ""}"></ha-icon>
+        return `<button key="${esc(id)}" class="recipe" data-act="recipe" data-entity="${esc(id)}">
+          ${this._icon(st.attributes.icon || "mdi:chef-hat", running)}
           <span class="r-text"><span class="r-name">${esc(st.attributes.friendly_name || id)}</span>
           <span class="r-detail">${esc(this._recipeDetail(id))}</span></span>
-          <ha-icon class="go" icon="${(this._recipeValues(id)?.startNow ?? this._direct) ? "mdi:play" : "mdi:send"}"></ha-icon></button>`;
+          <ha-icon key="go" class="go" icon="${(this._recipeValues(id)?.startNow ?? this._direct) ? "mdi:play" : "mdi:send"}"></ha-icon></button>`;
       })
       .join("");
-    const body = tiles ? `<div class="tiles">${tiles}</div>` : `<div class="note">${this._t("no_recipes")}</div>`;
+    const body = tiles ? `<div class="tiles" key="tiles">${tiles}</div>` : `<div class="note" key="note">${this._t("no_recipes")}</div>`;
     // The recipes-only variant always shows the list; otherwise it folds like the other sections.
     if (this._config.mode === "recipes") {
-      return `<div class="recipes">
+      return `<div class="recipes" key="recipe-list">
       <div class="recipes-head"><span>${this._t("recipes")}</span>${picker}</div>
       ${body}
     </div>`;
@@ -918,10 +1135,11 @@ class VesyncAirfryerCard extends HTMLElement {
     const open = this._recipesOpen;
     const toggle = `<button class="both-toggle" data-act="toggle-recipes" aria-expanded="${open}">
         <span>${this._t("recipes")}</span><ha-icon icon="${open ? "mdi:chevron-up" : "mdi:chevron-down"}"></ha-icon></button>`;
-    if (!open) return `<div class="both">${toggle}</div>`;
-    return `<div class="both">${toggle}</div>
-    <div class="recipes">
-      ${picker ? `<div class="recipes-pick">${picker}</div>` : ""}
+    const head = `<div class="both" key="recipes">${toggle}</div>`;
+    if (!open) return head;
+    return `${head}
+    <div class="recipes" key="recipe-list">
+      ${picker ? `<div class="recipes-pick" key="pick">${picker}</div>` : ""}
       ${body}
     </div>`;
   }
@@ -951,27 +1169,29 @@ class VesyncAirfryerCard extends HTMLElement {
     if (Number.isFinite(count) && count > 0 && count <= 300) {
       const values = [];
       for (let v = min; v <= max; v += step) values.push(v);
-      if (!values.includes(value)) {
+      if (value !== null && !values.includes(value)) {
         values.push(value);
         values.sort((x, y) => x - y);
       }
-      const options = values
-        .map((v) => `<option value="${esc(v)}" ${v === value ? "selected" : ""}>${esc(this._fmt(v, unit))}</option>`)
-        .join("");
-      return `<select class="pick" data-act="value" data-entity="${esc(entity)}" aria-label="${esc(label)}" ${off}>${options}</select>`;
+      const options =
+        (value === null ? NO_VALUE : "") +
+        values
+          .map((v) => `<option value="${esc(v)}" ${v === value ? "selected" : ""}>${esc(this._fmt(v, unit))}</option>`)
+          .join("");
+      return `<select class="pick" key="value" data-act="value" data-entity="${esc(entity)}" aria-label="${esc(label)}" ${off}>${options}</select>`;
     }
     return `<label class="val"><input data-act="type" data-entity="${esc(entity)}" type="text" inputmode="numeric" pattern="[0-9]*"
-        value="${esc(value)}" aria-label="${esc(label)}" ${off}><span class="unit">${esc(unit)}</span></label>`;
+        value="${esc(value ?? "–")}" aria-label="${esc(label)}" ${off}><span class="unit">${esc(unit)}</span></label>`;
   }
 
   _stepper(entity, enabled) {
     const st = this._hass.states[entity];
     if (!st) return "";
     const pending = this._pending[entity];
-    const value = pending !== undefined ? pending : Number(st.state);
+    const value = pending ?? (Number.isFinite(Number(st.state)) ? Number(st.state) : null);
     const unit = st.attributes.unit_of_measurement || "";
     const off = enabled ? "" : "disabled";
-    return `<div class="stepper">
+    return `<div class="stepper" key="${esc(entity)}">
       <button data-act="step" data-entity="${esc(entity)}" data-dir="-1" ${off} aria-label="-"><ha-icon icon="mdi:minus"></ha-icon></button>
       ${this._valueField(entity, st, value, unit, off)}
       <button data-act="step" data-entity="${esc(entity)}" data-dir="1" ${off} aria-label="+"><ha-icon icon="mdi:plus"></ha-icon></button>
@@ -981,13 +1201,17 @@ class VesyncAirfryerCard extends HTMLElement {
   _select(entity, enabled) {
     const st = this._hass.states[entity];
     if (!st) return "";
-    const options = (st.attributes.options || [])
-      .map(
-        (o) =>
-          `<option value="${esc(o)}" ${o === st.state ? "selected" : ""}>${esc(this._hass.formatEntityState(st, o))}</option>`
-      )
-      .join("");
-    return `<select data-act="select" data-entity="${esc(entity)}" ${enabled ? "" : "disabled"}>${options}</select>`;
+    const value = this._pending[entity] ?? st.state;
+    const known = st.attributes.options || [];
+    const options =
+      (known.includes(value) ? "" : NO_VALUE) +
+      known
+        .map(
+          (o) =>
+            `<option value="${esc(o)}" ${o === value ? "selected" : ""}>${esc(this._hass.formatEntityState(st, o))}</option>`
+        )
+        .join("");
+    return `<select key="${esc(entity)}" data-act="select" data-entity="${esc(entity)}" ${enabled ? "" : "disabled"}>${options}</select>`;
   }
 
   _basket(n) {
@@ -1016,13 +1240,13 @@ class VesyncAirfryerCard extends HTMLElement {
     // fixed slots: A = Start or Send (per switch) / Pause / Resume, B = Stop
     const direct = this._direct && !!this._ent("basket_start", n);
     const slotA = f.pausable
-      ? { label: this._t("pause"), icon: "mdi:pause", entity: this._ent("basket_pause", n), enabled: true }
+      ? { text: "pause", icon: "mdi:pause", entity: this._ent("basket_pause", n), enabled: true }
       : f.resumable
-        ? { label: this._t("resume"), icon: "mdi:play", entity: this._ent("basket_resume", n), enabled: true }
+        ? { text: "resume", icon: "mdi:play", entity: this._ent("basket_resume", n), enabled: true }
         : direct
-          ? { label: this._t("start"), icon: "mdi:play", entity: this._ent("basket_start", n), enabled: f.idle }
-          : { label: this._t("send"), icon: "mdi:send", entity: this._ent("basket_send", n), enabled: f.idle };
-    const slotB = { label: this._t("stop"), icon: "mdi:stop", entity: this._ent("basket_stop", n), enabled: f.stoppable, confirm: true };
+          ? { text: "start", icon: "mdi:play", entity: this._ent("basket_start", n), enabled: f.idle }
+          : { text: "send", icon: "mdi:send", entity: this._ent("basket_send", n), enabled: f.idle };
+    const slotB = { text: "stop", icon: "mdi:stop", entity: this._ent("basket_stop", n), enabled: f.stoppable, confirm: true };
     // The form needs the integration's program, temperature and time entities.
     const form = ["basket_program", "basket_temperature", "basket_time"].map((tk) => this._ent(tk, n));
     // With one basket this block stands for the appliance and carries its name.
@@ -1031,23 +1255,23 @@ class VesyncAirfryerCard extends HTMLElement {
       : `${this._t("basket", { n })} · ${this._t(n === "1" ? "top" : "bottom")}`;
 
     return `
-      <div class="basket" data-basket="${n}">
+      <div class="basket" key="${n}">
         <div class="visual">${visual}</div>
         <div class="text">
           <div class="title">${title}</div>
           <div class="status" style="color:${color}">${esc(hass.formatEntityState(status))}</div>
-          ${lines.length ? `<div class="details">${lines.join("<br>")}</div>` : ""}
+          ${lines.length ? `<div class="details" key="details">${lines.join("<br>")}</div>` : ""}
         </div>
         <div class="actions">
           ${slotB.enabled ? this._btn({ ...slotB, iconOnly: true }) : ""}
           ${slotA.entity ? this._btn({ ...slotA, primary: true, iconOnly: true }) : ""}
         </div>
-        ${this._hide.includes("form") || !form.some(Boolean) ? "" : `<div class="form">
+        ${this._hide.includes("form") || !form.some(Boolean) ? "" : `<div class="form" key="form">
           ${this._select(form[0], f.idle)}
           ${this._stepper(form[1], f.idle)}
           ${this._stepper(form[2], f.idle)}
         </div>`}
-        ${timing ? `<div class="bar"><div style="width:${timing.pct}%"></div></div>` : ""}
+        ${timing ? `<div class="bar" key="bar"><div style="width:${timing.pct}%"></div></div>` : ""}
       </div>`;
   }
 
@@ -1066,7 +1290,7 @@ class VesyncAirfryerCard extends HTMLElement {
   _header() {
     const dev = this._device();
     return `
-      <div class="head">
+      <div class="head" key="head">
         <div class="visual">${this._deviceVisual(dev)}</div>
         <div class="name">${esc(this._name)}</div>
         <div class="sub" style="color:${this._color(dev.baskets[0])}">${esc(this._deviceText(dev))}</div>
@@ -1101,12 +1325,12 @@ class VesyncAirfryerCard extends HTMLElement {
     const entities = (all, own) =>
       this._ent(all) || dev.baskets.map((f) => this._ent(own, f.n)).filter(Boolean).join(",");
     if (dev.key === "cooking") {
-      btn = this._btn({ label: this._t("pause"), icon: "mdi:pause", entity: entities("pause_all", "basket_pause"), enabled: true, primary: true, iconOnly: true });
+      btn = this._btn({ text: "pause", icon: "mdi:pause", entity: entities("pause_all", "basket_pause"), enabled: true, primary: true, iconOnly: true });
     } else if (dev.key === "paused") {
-      btn = this._btn({ label: this._t("resume"), icon: "mdi:play", entity: entities("resume_all", "basket_resume"), enabled: true, iconOnly: true });
+      btn = this._btn({ text: "resume", icon: "mdi:play", entity: entities("resume_all", "basket_resume"), enabled: true, iconOnly: true });
     }
     return `
-      <div class="row" data-act="row" role="button" tabindex="0" aria-label="${esc(this._name)}">
+      <div class="row" key="row" data-act="row" role="button" tabindex="0" aria-label="${esc(this._name)}">
         <div class="row-icon">${this._deviceVisual(dev)}</div>
         <div class="row-info">
           <div class="row-name">${esc(this._name)}</div>
@@ -1117,7 +1341,7 @@ class VesyncAirfryerCard extends HTMLElement {
         </div>
         ${btn}
       </div>
-      ${first ? `<div class="row-bar"><div style="width:${first.t.pct}%"></div></div>` : ""}`;
+      ${first ? `<div class="row-bar" key="row-bar"><div style="width:${first.t.pct}%"></div></div>` : ""}`;
   }
 
   _both() {
@@ -1132,21 +1356,21 @@ class VesyncAirfryerCard extends HTMLElement {
     const open = this._bothOpen;
     const toggle = `<button class="both-toggle" data-act="toggle" aria-expanded="${open}">
         <span>${this._t("both")}</span><ha-icon icon="${open ? "mdi:chevron-up" : "mdi:chevron-down"}"></ha-icon></button>`;
-    if (!open) return `<div class="both">${toggle}</div>`;
+    if (!open) return `<div class="both" key="both">${toggle}</div>`;
     return `
-      <div class="both">
+      <div class="both" key="both">
         ${toggle}
-        <div class="both-row">
+        <div class="both-row" key="start">
           ${this._select(this._ent("start_mode"), both)}
           ${this._direct && this._ent("start_both")
-            ? this._btn({ label: this._t("start_both"), icon: "mdi:play", entity: this._ent("start_both"), enabled: both, primary: true })
-            : this._btn({ label: this._t("send_both"), icon: "mdi:send", entity: this._ent("send_both"), enabled: both, primary: true })}
+            ? this._btn({ text: "start_both", icon: "mdi:play", entity: this._ent("start_both"), enabled: both, primary: true })
+            : this._btn({ text: "send_both", icon: "mdi:send", entity: this._ent("send_both"), enabled: both, primary: true })}
         </div>
-        <div class="footer">
-          ${this._btn({ label: this._t("pause_all"), icon: "mdi:pause", entity: this._ent("pause_all"), enabled: any("pausable") })}
-          ${this._btn({ label: this._t("resume_all"), icon: "mdi:play", entity: this._ent("resume_all"), enabled: any("resumable") })}
-          ${any("stoppable") ? this._btn({ label: this._t("stop_all"), icon: "mdi:stop", entity: this._ent("stop_all"), enabled: true, confirm: true }) : ""}
-          ${this._btn({ label: this._t("leave_sync"), icon: "mdi:link-off", entity: this._ent("quit_sync"), enabled: f1.s === "hold" || f2.s === "hold" })}
+        <div class="footer" key="footer">
+          ${this._btn({ text: "pause_all", icon: "mdi:pause", entity: this._ent("pause_all"), enabled: any("pausable") })}
+          ${this._btn({ text: "resume_all", icon: "mdi:play", entity: this._ent("resume_all"), enabled: any("resumable") })}
+          ${any("stoppable") ? this._btn({ text: "stop_all", icon: "mdi:stop", entity: this._ent("stop_all"), enabled: true, confirm: true }) : ""}
+          ${this._btn({ text: "leave_sync", icon: "mdi:link-off", entity: this._ent("quit_sync"), enabled: f1.s === "hold" || f2.s === "hold" })}
         </div>
       </div>`;
   }
@@ -1156,11 +1380,11 @@ class VesyncAirfryerCard extends HTMLElement {
     const open = this._settingsOpen;
     const toggle = `<button class="both-toggle" data-act="toggle-settings" aria-expanded="${open}">
         <span>${this._t("settings")}</span><ha-icon icon="${open ? "mdi:chevron-up" : "mdi:chevron-down"}"></ha-icon></button>`;
-    if (!open) return `<div class="both">${toggle}</div>`;
+    if (!open) return `<div class="both" key="settings">${toggle}</div>`;
     return `
-      <div class="both">
+      <div class="both" key="settings">
         ${toggle}
-        <div class="setting">
+        <div class="setting" key="setting">
           <div class="setting-text">
             <div>${this._t("action_button")}</div>
             <div class="hint">${this._t("action_hint")}</div>
@@ -1187,135 +1411,14 @@ class VesyncAirfryerCard extends HTMLElement {
     if (mode !== "recipes") {
       // one basket: its block carries the name and status, so there is no separate header
       if (!hide.includes("header") && !this._single) body += this._header();
-      body += `<div class="baskets">${this._baskets().map((n) => this._basket(n)).join("")}</div>`;
+      body += `<div class="baskets" key="baskets">${this._baskets().map((n) => this._basket(n)).join("")}</div>`;
       if (!hide.includes("both")) body += this._both();
     }
-    if (mode !== "control") body += this._recipes();
+    if (this._showsRecipes) body += this._recipes();
     // The Start/Send switch only matters when the integration's Start buttons are enabled.
     const canStart = !!(this._ent("basket_start", 1) || this._ent("start_both"));
     if (!hide.includes("settings") && canStart) body += this._settings();
-    return body + `<div class="msg">${esc(this._message)}</div>`;
-  }
-
-  _render() {
-    const body = this._body();
-    const row = this._config.mode === "row";
-    this.shadowRoot.innerHTML = `
-      <style>
-        :host { display: block; }
-        ha-card { padding: 12px 14px; }
-        .head { display: grid; grid-template-columns: 56px minmax(0, 1fr); column-gap: 14px; align-items: center; margin-bottom: 8px; }
-        .head .visual { grid-row: span 2; }
-        .mode { display: flex; flex: none; overflow: hidden;
-          border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 12px); }
-        .mode button { all: unset; box-sizing: border-box; padding: 0 12px; min-height: 36px; display: flex;
-          align-items: center; justify-content: center; gap: 6px; cursor: pointer; font-size: 14px;
-          color: var(--secondary-text-color); }
-        .mode button ha-icon { --mdc-icon-size: 18px; }
-        .mode button.on { background: var(--primary-color); color: var(--text-primary-color); }
-        .mode button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
-        .name { font-size: 18px; font-weight: 600; align-self: end; }
-        .sub { font-size: 13px; color: var(--secondary-text-color); align-self: start; }
-        .baskets { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
-        .basket { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; align-content: start;
-          padding: 10px 12px; border-radius: var(--ha-card-border-radius, 12px);
-          background: var(--secondary-background-color); }
-        .text { display: flex; flex-direction: column; gap: 0; justify-content: center; min-height: 48px; }
-        .title { font-size: 14px; line-height: 1.2; color: var(--secondary-text-color); }
-        .status { font-size: 22px; line-height: 1.2; font-weight: 600; }
-        .details { font-size: 13px; line-height: 1.45; }
-        .form { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 6px; margin-top: 8px; }
-        .wide { grid-column: 1 / -1; }
-        .actions { display: flex; gap: 6px; }
-        .bar { grid-column: 1 / -1; margin-top: 8px; height: 6px; border-radius: 3px; background: var(--divider-color); overflow: hidden; }
-        .bar div { height: 100%; border-radius: 3px; background: var(--accent-color); }
-        .pic { width: 100%; display: block; }
-        .icon { --mdc-icon-size: 40px; color: var(--accent-color); display: flex; justify-content: center; }
-        .icon.resting { color: var(--state-inactive-color, var(--disabled-color)); }
-        .head .icon { --mdc-icon-size: 40px; }
-        .dim { opacity: .55; filter: grayscale(.5); }
-
-        select, .btn, .stepper { box-sizing: border-box; min-height: 38px; border-radius: var(--ha-card-border-radius, 12px);
-          border: 1px solid var(--divider-color); background: var(--card-background-color);
-          color: var(--primary-text-color); font: inherit; }
-        select { width: 100%; padding: 0 8px; min-width: 0; text-overflow: ellipsis; }
-        .stepper { display: flex; align-items: center; justify-content: space-between; overflow: hidden; }
-        .stepper button { all: unset; box-sizing: border-box; width: 28px; align-self: stretch; display: flex;
-          align-items: center; justify-content: center; cursor: pointer; color: var(--primary-text-color); }
-        .stepper .val { display: flex; align-items: baseline; justify-content: center; gap: 2px; min-width: 0;
-          font-weight: 500; white-space: nowrap; }
-        .stepper select.pick { appearance: none; -webkit-appearance: none; border: 0; background: transparent;
-          min-height: 0; padding: 0; width: auto; flex: 1; min-width: 0; text-align: center; text-align-last: center;
-          font-size: 15px; font-weight: 500; color: var(--primary-text-color); }
-        .stepper input { all: unset; box-sizing: content-box; width: 4ch; text-align: right; font-size: 15px;
-          color: var(--primary-text-color); user-select: text; -webkit-user-select: text; }
-        .stepper input:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; border-radius: 4px; }
-        .stepper input:disabled { opacity: .4; }
-        .unit { font-size: 12px; color: var(--secondary-text-color); }
-        .btn { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; cursor: pointer; }
-        .btn.icon-only { width: 38px; padding: 0; }
-        .btn ha-icon { --mdc-icon-size: 20px; }
-        .stepper ha-icon { --mdc-icon-size: 18px; }
-        .btn.primary { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color); }
-        .btn.ask { background: var(--error-color); border-color: var(--error-color); color: var(--text-primary-color); }
-        button[disabled], select[disabled] { opacity: .4; cursor: default; pointer-events: none; }
-        button:focus-visible, select:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-        .spin { animation: spin 1s linear infinite; }
-        @keyframes spin { to { transform: rotate(360deg); } }
-        @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
-
-        .both { margin-top: 12px; padding: 4px 12px; border-radius: var(--ha-card-border-radius, 12px);
-          background: var(--secondary-background-color); }
-        .both-toggle { all: unset; box-sizing: border-box; width: 100%; min-height: 40px; display: flex; align-items: center;
-          justify-content: space-between; cursor: pointer; font-size: 14px; color: var(--secondary-text-color); }
-        .both-toggle:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-        .setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0 10px; }
-        .setting-text { min-width: 0; font-size: 14px; }
-        .hint { font-size: 12px; color: var(--secondary-text-color); }
-        .both-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 4px; }
-        .footer { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 8px 0 8px; }
-        .recipes { margin-top: 12px; }
-        .recipes-head { display: flex; align-items: center; justify-content: space-between; gap: 12px;
-          min-height: 40px; font-size: 14px; color: var(--secondary-text-color); }
-        .recipes-pick { display: flex; justify-content: flex-end; margin: 8px 0; }
-        .recipes-pick .mode button { min-height: 32px; font-size: 13px; padding: 0 10px; }
-        .recipes-head .mode button { min-height: 32px; font-size: 13px; padding: 0 10px; }
-        .tiles { display: grid; grid-template-columns: 1fr; gap: 6px; margin-top: 4px; }
-        .recipe { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 10px 12px;
-          min-height: 56px; cursor: pointer; border-radius: var(--ha-card-border-radius, 12px);
-          background: var(--secondary-background-color); color: var(--primary-text-color); }
-        .recipe:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-        .recipe ha-icon { --mdc-icon-size: 24px; flex: none; color: var(--accent-color); }
-        .r-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-        .recipe .go { --mdc-icon-size: 20px; color: var(--secondary-text-color); }
-        .r-name { font-size: 14px; font-weight: 500; overflow: hidden; overflow-wrap: anywhere;
-          display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-        .r-detail { font-size: 12px; color: var(--secondary-text-color); }
-        .note { margin-top: 12px; color: var(--secondary-text-color); font-size: 13px; }
-        .msg { min-height: 1.2em; margin-top: 8px; font-size: 13px; color: var(--error-color); }
-
-        ha-card.row-card { padding: 0; position: relative; overflow: hidden; height: 100%; }
-        .row { box-sizing: border-box; display: flex; align-items: center; gap: 10px; height: 100%; min-height: 56px;
-          padding: 0 10px; cursor: pointer; border-radius: var(--ha-card-border-radius, 12px); }
-        .row:hover { background: color-mix(in srgb, var(--primary-text-color) 4%, transparent); }
-        .row:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
-        /* like the tiles around it: the icon stands free, the button is a rounded square */
-        .row-icon { flex: none; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; }
-        .row-icon .icon { --mdc-icon-size: 24px; }
-        .row-icon img.pic { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
-        .row-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-        .row-name { font-size: 14px; font-weight: 500; line-height: 20px; color: var(--primary-text-color);
-          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .row-state { font-size: 12px; line-height: 16px; color: var(--secondary-text-color);
-          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .row-error { color: var(--error-color); }
-        .row .btn { flex: none; width: 48px; min-height: 36px; height: 36px; border: 0; border-radius: 12px;
-          background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
-        .row .btn.primary { color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 20%, transparent); }
-        .row-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; }
-        .row-bar div { height: 100%; background: var(--accent-color); }
-      </style>
-      <ha-card class="${row ? "row-card" : ""}">${body}</ha-card>`;
+    return body + `<div class="msg" key="msg">${esc(this._message)}</div>`;
   }
 }
 
